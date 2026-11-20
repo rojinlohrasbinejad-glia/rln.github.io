@@ -1,20 +1,34 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <!-- 1. CORRECTED: Removed 'async' to fix the "sm is not defined" error, and added the site_id parameter -->
-    <script src="https://api.glia.com/salemove_integration.js"></script>
-    
+    <meta charset="UTF-8">
     <title>Main Page - CE Testing Site</title>
     <link rel="icon" type="image/x-icon" href="images/favicon.ico">
+
+    <!-- Glia Integration Script -->
+    <script src="https://api.glia.com/salemove_integration.js"></script>
+
     <style>
         h1 {color:#7C19DD; font-family:roboto;}
         img {width:50%;}
         nav {text-align:center; margin: 20px 0; font-family: roboto, sans-serif;}
         nav a {margin: 0 10px; text-decoration: none; color: #333;}
         nav a:hover {color: #7C19DD;}
-        
-        /* New styling for the custom bubble */
+
+        /* 1. MOVE GLIA NATIVE BUBBLE TO BOTTOM-LEFT */
+        #salemove .sm-visitor-app-container .sm-visitor-app {
+            position: fixed !important;
+            left: 30px !important;
+            right: auto !important;
+            bottom: 30px !important;
+        }
+
+        /* 2. CUSTOM BUBBLE (FLOATING BOTTOM-LEFT) */
         .bubble {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            z-index: 9999;
             background-color: red;
             color: #FFFFFF;
             padding: 10px 20px;
@@ -25,8 +39,9 @@
             font-family: roboto, sans-serif;
             font-size: 16px;
             cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
         }
-        
+
         .bubble svg {
             margin-right: 8px;
             fill: #FFFFFF;
@@ -34,7 +49,7 @@
             height: 20px;
         }
 
-        /* Added Styling for Media Buttons and States */
+        /* Queue Cards & Buttons */
         .queue {
             border: 1px solid #E5E7EB;
             padding: 15px;
@@ -76,10 +91,11 @@
 </head>
 <body>
     <nav>
-        <a href="index.html">Main Page</a> | 
-        <a href="page1.html">Page 1</a> | 
+        <a href="index.html">Main Page</a> |
+        <a href="page1.html">Page 1</a> |
         <a href="page2.html">Page 2</a>
     </nav>
+
     <center>
         <div>
             <!-- Queue Cards -->
@@ -94,57 +110,58 @@
             </div>
         </div>
     </center>
+
     <h1 id="glia-test-title">glia test</h1>
     <h1 style="text-align:center;">Welcome to our main testing site!</h1>
 
-    <!-- 2. Integration Logic linking DOM Attributes to Glia APIs -->
+    <!-- Custom Left-Aligned Bubble Button (Optional: use if native reactive bubble is turned off) -->
+    <!-- <button class="bubble" data-sm-show-media-selection-on="click">Chat with us</button> -->
+
+    <!-- Glia Integration Logic -->
     <script>
-        // Initialize Glia Visitor JS SDK
         sm.getApi({ version: 'v1' }).then(function(glia) {
             console.log("Glia SDK successfully loaded on testing page.");
 
-            // 1. Fetch available queues from the backend
+            // Set locale
+            glia.setLocale('testlocale').catch(err => console.warn("Locale error:", err));
+
+            // Fetch and bind queues
             glia.getQueues().then(function(queues) {
                 console.log("Fetched site queues: ", queues);
-                
-                // Query all queue divs on your page
+
                 const queueElements = document.querySelectorAll('.queue');
-                
+
                 queueElements.forEach(queueDiv => {
                     const queueName = queueDiv.getAttribute('queue_name');
-                    
-                    // Match HTML "queue_name" attribute with the official Glia Hub Queue Name
                     const matchingQueue = queues.find(q => q.name === queueName);
-                    
+
                     if (matchingQueue) {
                         const queueId = matchingQueue.id;
                         const buttons = queueDiv.querySelectorAll('.media_button');
-                        
-                        // Subscribe to live updates for this queue ID
+
+                        // Subscribe to live updates
                         glia.subscribeToQueueStateUpdates([queueId], function(updatedQueue) {
                             const isOpen = updatedQueue.state.status === updatedQueue.state.STATUSES.OPEN;
                             console.log(`Queue "${queueName}" status: ${updatedQueue.state.status}`);
-                            
-                            // Enable buttons only if the queue is OPEN and staffed
+
                             buttons.forEach(button => {
                                 button.disabled = !isOpen;
                             });
                         });
-                        
-                        // Bind click events to programmatic enqueuing
+
+                        // Enqueue on click
                         buttons.forEach(button => {
                             button.addEventListener('click', function() {
-                                const medium = button.getAttribute('medium'); // "text" or "audio"
+                                const medium = button.getAttribute('medium');
                                 console.log(`Requesting ${medium} engagement in ${queueName} (${queueId})...`);
-                                
+
                                 glia.queueForEngagement(medium, { queueId: queueId })
                                     .then(() => console.log(`Enqueued successfully in ${queueName}`))
                                     .catch(err => alert(`Enqueuing failed: ${err}`));
                             });
                         });
-                        
                     } else {
-                        console.error(`Glia Error: Could not locate a queue in Glia Hub matching the name "${queueName}". Buttons will remain disabled.`);
+                        console.error(`Glia Error: Could not locate queue "${queueName}". Buttons will remain disabled.`);
                     }
                 });
             }).catch(err => {
@@ -152,14 +169,6 @@
             });
         }).catch(err => {
             console.error("Glia SDK failed to initialize:", err);
-        });
-
-        sm.getApi({ version: 'v1' }).then(function(glia) {
-        glia.setLocale('testlocale');
-    
-        // Keep your existing getQueues() and button logic here.
-        }).catch(function(err) {
-            console.error('Glia initialization or locale selection failed:', err);
         });
     </script>
 </body>
